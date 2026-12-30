@@ -1,4 +1,4 @@
-# Invasive Reminder
+# Zint
 
 > **Full-screen, full-sound, relentless reminders that don't stop until you act.**
 
