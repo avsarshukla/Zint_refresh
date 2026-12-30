@@ -48,7 +48,6 @@ Existing reminder apps across platforms suffer from recurring, trust-breaking fl
 
 Issues, feedback, and pull requests are welcome. If you've ever missed an important deadline because a reminder app failed silently, feel free to open an issue with the edge case you ran into.
 
-```
 ## License
 
 The source code for **Zint** is available under the **PolyForm Noncommercial License 1.0.0** for personal, non-commercial use and study. 
