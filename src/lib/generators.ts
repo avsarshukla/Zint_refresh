@@ -116,17 +116,13 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: android-apk-\${{ github.ref }}
-  cancel-in-progress: true
-
 env:
   CI: 'true'
 
 jobs:
   build-apk:
     name: Build & Package Android APK
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
 
     steps:
@@ -140,12 +136,7 @@ jobs:
 
       - name: Install dependencies
         timeout-minutes: 5
-        run: |
-          if [ -f package-lock.json ]; then
-            npm ci --legacy-peer-deps --no-audit --no-fund
-          else
-            npm install --legacy-peer-deps --no-audit --no-fund
-          fi
+        run: npm install --legacy-peer-deps --no-audit --no-fund
 
       - name: Build web bundle
         timeout-minutes: 3
