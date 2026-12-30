@@ -1,6 +1,3 @@
-Here is a clean, ready-to-paste `README.md` for your GitHub repository. You can drop this directly into the root of your project alongside `Sample.png`.
-
-```markdown
 # Invasive Reminder
 
 > **Full-screen, full-sound, relentless reminders that don't stop until you act.**
