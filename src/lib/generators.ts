@@ -120,10 +120,14 @@ concurrency:
   group: android-apk-\${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  CI: 'true'
+
 jobs:
   build-apk:
     name: Build & Package Android APK
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Check out repository
@@ -135,14 +139,16 @@ jobs:
           node-version: '24'
 
       - name: Install dependencies
+        timeout-minutes: 5
         run: |
           if [ -f package-lock.json ]; then
-            npm ci
+            npm ci --legacy-peer-deps --no-audit --no-fund
           else
-            npm install
+            npm install --legacy-peer-deps --no-audit --no-fund
           fi
 
       - name: Build web bundle
+        timeout-minutes: 3
         run: npm run build
 
       - name: Set up Java 21 (Temurin)
@@ -151,20 +157,32 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Set up Gradle caching
-        uses: gradle/actions/setup-gradle@v4
+      - name: Configure pre-installed Android SDK & licenses
+        shell: bash
+        timeout-minutes: 3
+        run: |
+          SDK_ROOT="\${ANDROID_HOME:-\${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=\${SDK_ROOT}" >> "\$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=\${SDK_ROOT}" >> "\$GITHUB_ENV"
+          mkdir -p "\${SDK_ROOT}/licenses"
+          printf "\\n24333f8a63b6825ea9c5514f83c2829b004d1fee\\nd56f5187479451eabf01fb78af6dfcb131a6481e\\n8933bad161af4178b1185d1a37fbf41ea5269c55\\n" > "\${SDK_ROOT}/licenses/android-sdk-license"
+          printf "\\n84831b9409646a918e30573bab4c9c91346d8abd\\n" > "\${SDK_ROOT}/licenses/android-sdk-preview-license"
+          if [ -d "\${SDK_ROOT}/cmdline-tools/latest/bin" ]; then
+            echo "\${SDK_ROOT}/cmdline-tools/latest/bin" >> "\$GITHUB_PATH"
+          fi
+          if [ -d "\${SDK_ROOT}/platform-tools" ]; then
+            echo "\${SDK_ROOT}/platform-tools" >> "\$GITHUB_PATH"
+          fi
 
       - name: Initialize & sync Capacitor Android project
+        timeout-minutes: 3
         run: |
           if [ ! -d "android" ]; then
-            npx cap add android
+            ./node_modules/.bin/cap add android
           fi
-          npx cap sync android
+          ./node_modules/.bin/cap sync android
 
-      - name: Resolve version & build variant
+      - name: Resolve version, Gradle memory & build variant
         id: meta
         env:
           INPUT_TAG: \${{ inputs.release_tag }}
@@ -211,6 +229,14 @@ jobs:
             sed -i -E "s/versionName[[:space:]]+\\"[^\\"]*\\"/versionName \\"\${VERSION_NAME}\\"/" android/app/build.gradle
           fi
 
+          if [ -f android/gradle.properties ]; then
+            sed -i -E '/^org\\.gradle\\.(jvmargs|daemon)=/d' android/gradle.properties
+          fi
+          {
+            echo "org.gradle.jvmargs=-Xmx3072m -Dfile.encoding=UTF-8"
+            echo "org.gradle.daemon=false"
+          } >> android/gradle.properties
+
           APK_FILENAME="${slug}-\${TAG}-\${BUILD_VARIANT}.apk"
 
           echo "tag=\${TAG}" >> "\$GITHUB_OUTPUT"
@@ -220,16 +246,23 @@ jobs:
           echo "should_release=\${SHOULD_RELEASE}" >> "\$GITHUB_OUTPUT"
           echo "apk_filename=\${APK_FILENAME}" >> "\$GITHUB_OUTPUT"
 
+      - name: Set up Gradle caching
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          add-job-summary: as-needed
+
       - name: Make Gradle wrapper executable
         run: chmod +x android/gradlew
 
       - name: Build Debug APK (no secrets required)
         if: steps.meta.outputs.build_variant == 'debug'
+        timeout-minutes: 12
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+        run: ./gradlew assembleDebug --no-daemon --console=plain --stacktrace
 
       - name: Decode keystore & build Signed Release APK
         if: steps.meta.outputs.build_variant == 'release'
+        timeout-minutes: 12
         working-directory: android
         env:
           ANDROID_KEYSTORE_BASE64: \${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -238,7 +271,7 @@ jobs:
           ANDROID_KEY_PASSWORD: \${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           echo "\${ANDROID_KEYSTORE_BASE64}" | base64 --decode > "\${RUNNER_TEMP}/release.keystore"
-          ./gradlew assembleRelease --no-daemon \\
+          ./gradlew assembleRelease --no-daemon --console=plain --stacktrace \\
             -Pandroid.injected.signing.store.file="\${RUNNER_TEMP}/release.keystore" \\
             -Pandroid.injected.signing.store.password="\${ANDROID_KEYSTORE_PASSWORD}" \\
             -Pandroid.injected.signing.key.alias="\${ANDROID_KEY_ALIAS}" \\
