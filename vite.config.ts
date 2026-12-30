@@ -15,12 +15,12 @@ export default defineConfig(() => {
         includeAssets: ['icon.svg', 'apple-touch-icon.png'],
         manifest: {
           id: '/',
-          name: 'APKForge — Android Release Studio',
-          short_name: 'APKForge',
+          name: 'Zint — Full-screen Android alarms',
+          short_name: 'Zint',
           description:
-            'Configure Capacitor Android builds and GitHub Actions workflows to automatically compile and publish downloadable APKs to GitHub Releases.',
-          theme_color: '#0f172a',
-          background_color: '#0f172a',
+            'Invasive full-screen Android alarm reminder app built in Kotlin with sound, vibration, and automated Gradle APK releases.',
+          theme_color: '#0e1014',
+          background_color: '#0e1014',
           display: 'standalone',
           start_url: '/',
           scope: '/',

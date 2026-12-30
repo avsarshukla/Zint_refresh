@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="color_background">#FF0E1014</color>
+    <color name="color_surface">#FF15181E</color>
+    <color name="color_surface_elevated">#FF1C2028</color>
+    <color name="color_border">#FF262B35</color>
+    <color name="color_text_primary">#FFF2F4F7</color>
+    <color name="color_text_secondary">#FFA6AEBC</color>
+    <color name="color_text_muted">#FF6F7785</color>
+    <color name="color_accent">#FFE5A00D</color>
+    <color name="color_accent_text">#FF0E1014</color>
+    <color name="color_accent_soft">#26E5A00D</color>
+    <color name="color_success">#FF4EA87E</color>
+    <color name="color_danger">#FFD9534F</color>
+    <color name="color_danger_soft">#26D9534F</color>
+    <color name="color_launcher_bg">#FF0E1014</color>
+</resources>

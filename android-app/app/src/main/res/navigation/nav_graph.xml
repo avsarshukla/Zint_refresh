@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<navigation xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/nav_graph"
+    app:startDestination="@id/home_fragment">
+
+    <fragment
+        android:id="@+id/home_fragment"
+        android:name="com.zint.reminder.presentation.home.HomeFragment"
+        android:label="@string/nav_alarms">
+        <action
+            android:id="@+id/action_home_to_create"
+            app:destination="@id/create_reminder_fragment" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/create_reminder_fragment"
+        android:name="com.zint.reminder.presentation.create.CreateReminderFragment"
+        android:label="@string/create_title" />
+
+    <fragment
+        android:id="@+id/settings_fragment"
+        android:name="com.zint.reminder.presentation.settings.SettingsFragment"
+        android:label="@string/nav_settings" />
+</navigation>

@@ -1,4 +1,4 @@
-name: Build Android APK & Release
+name: Build Kotlin Android APK & Release
 
 on:
   push:
@@ -22,7 +22,7 @@ on:
         type: boolean
         default: true
       release_tag:
-        description: 'Release tag (e.g. v1.0.0). Used when manually triggering a release.'
+        description: 'Optional release tag (e.g. v1.0.0)'
         required: false
         type: string
         default: ''
@@ -34,8 +34,8 @@ env:
   CI: 'true'
 
 jobs:
-  build-apk:
-    name: Build & Package Android APK
+  build-android-apk:
+    name: Test & Build Kotlin APK
     runs-on: ubuntu-24.04
     timeout-minutes: 20
 
@@ -43,24 +43,11 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Set up Node.js 24
-        uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-
-      - name: Install dependencies
-        timeout-minutes: 5
-        run: npm install --legacy-peer-deps --no-audit --no-fund
-
-      - name: Build web bundle
-        timeout-minutes: 3
-        run: npm run build
-
-      - name: Set up Java 21 (Temurin)
+      - name: Set up Java 17 (Temurin)
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '21'
+          java-version: '17'
 
       - name: Configure pre-installed Android SDK & licenses
         shell: bash
@@ -69,31 +56,20 @@ jobs:
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           echo "ANDROID_HOME=${SDK_ROOT}" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=${SDK_ROOT}" >> "$GITHUB_ENV"
-          if [ ! -d "${SDK_ROOT}" ]; then
-            echo "Android SDK directory not found at ${SDK_ROOT}" >&2
-            exit 1
-          fi
           mkdir -p "${SDK_ROOT}/licenses"
           printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee\nd56f5187479451eabf01fb78af6dfcb131a6481e\n8933bad161af4178b1185d1a37fbf41ea5269c55\n" > "${SDK_ROOT}/licenses/android-sdk-license"
           printf "\n84831b9409646a918e30573bab4c9c91346d8abd\n" > "${SDK_ROOT}/licenses/android-sdk-preview-license"
-          if [ -d "${SDK_ROOT}/cmdline-tools/latest/bin" ]; then
-            echo "${SDK_ROOT}/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
-          fi
-          if [ -d "${SDK_ROOT}/platform-tools" ]; then
-            echo "${SDK_ROOT}/platform-tools" >> "$GITHUB_PATH"
-          fi
+          echo "sdk.dir=${SDK_ROOT}" > android-app/local.properties
           echo "Using pre-installed Android SDK at ${SDK_ROOT}"
           ls -1 "${SDK_ROOT}/platforms" 2>/dev/null || true
 
-      - name: Initialize & sync Capacitor Android project
-        timeout-minutes: 3
-        run: |
-          if [ ! -d "android" ]; then
-            ./node_modules/.bin/cap add android
-          fi
-          ./node_modules/.bin/cap sync android
+      - name: Set up Gradle 8.11.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+          add-job-summary: as-needed
 
-      - name: Resolve version, Gradle memory & build variant
+      - name: Resolve version & build variant
         id: meta
         env:
           INPUT_TAG: ${{ inputs.release_tag }}
@@ -135,22 +111,7 @@ jobs:
             BUILD_VARIANT="debug"
           fi
 
-          if [ -f android/app/build.gradle ]; then
-            sed -i -E "s/versionCode[[:space:]]+[0-9]+/versionCode ${VERSION_CODE}/" android/app/build.gradle
-            sed -i -E "s/versionName[[:space:]]+\"[^\"]*\"/versionName \"${VERSION_NAME}\"/" android/app/build.gradle
-          fi
-
-          # Ensure safe Gradle JVM settings and non-interactive daemon behavior for CI runners
-          if [ -f android/gradle.properties ]; then
-            sed -i -E '/^org\.gradle\.(jvmargs|daemon)=/d' android/gradle.properties
-          fi
-          {
-            echo "org.gradle.jvmargs=-Xmx3072m -Dfile.encoding=UTF-8"
-            echo "org.gradle.daemon=false"
-          } >> android/gradle.properties
-
-          SAFE_NAME="$(node -p "const c = require('./package.json'); (c.name || 'app').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, '') || 'app'")"
-          APK_FILENAME="${SAFE_NAME}-${TAG}-${BUILD_VARIANT}.apk"
+          APK_FILENAME="zint-${TAG}-${BUILD_VARIANT}.apk"
 
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
@@ -159,38 +120,35 @@ jobs:
           echo "should_release=${SHOULD_RELEASE}" >> "$GITHUB_OUTPUT"
           echo "apk_filename=${APK_FILENAME}" >> "$GITHUB_OUTPUT"
 
-          echo "Resolved build: ${APK_FILENAME} (versionCode=${VERSION_CODE}, signed=${CAN_SIGN}, should_release=${SHOULD_RELEASE})"
-
-      - name: Set up Gradle caching
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          add-job-summary: as-needed
-
-      - name: Make Gradle wrapper executable
-        run: chmod +x android/gradlew
+      - name: Run Kotlin unit tests
+        timeout-minutes: 8
+        working-directory: android-app
+        run: gradle testDebugUnitTest --no-daemon --console=plain --stacktrace
 
       - name: Build Debug APK (no secrets required)
         if: steps.meta.outputs.build_variant == 'debug'
         timeout-minutes: 12
-        working-directory: android
-        run: ./gradlew assembleDebug --no-daemon --console=plain --stacktrace
+        working-directory: android-app
+        run: |
+          gradle assembleDebug --no-daemon --console=plain --stacktrace \
+            -PAPP_VERSION_NAME="${{ steps.meta.outputs.version_name }}" \
+            -PAPP_VERSION_CODE="${{ steps.meta.outputs.version_code }}"
 
       - name: Decode keystore & build Signed Release APK
         if: steps.meta.outputs.build_variant == 'release'
         timeout-minutes: 12
-        working-directory: android
+        working-directory: android-app
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.keystore
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          echo "${ANDROID_KEYSTORE_BASE64}" | base64 --decode > "${RUNNER_TEMP}/release.keystore"
-          ./gradlew assembleRelease --no-daemon --console=plain --stacktrace \
-            -Pandroid.injected.signing.store.file="${RUNNER_TEMP}/release.keystore" \
-            -Pandroid.injected.signing.store.password="${ANDROID_KEYSTORE_PASSWORD}" \
-            -Pandroid.injected.signing.key.alias="${ANDROID_KEY_ALIAS}" \
-            -Pandroid.injected.signing.key.password="${ANDROID_KEY_PASSWORD}"
+          echo "${ANDROID_KEYSTORE_BASE64}" | base64 --decode > "${ANDROID_KEYSTORE_PATH}"
+          gradle assembleRelease --no-daemon --console=plain --stacktrace \
+            -PAPP_VERSION_NAME="${{ steps.meta.outputs.version_name }}" \
+            -PAPP_VERSION_CODE="${{ steps.meta.outputs.version_code }}"
 
       - name: Clean up temporary keystore
         if: always()
@@ -201,9 +159,9 @@ jobs:
         run: |
           mkdir -p release-assets
           if [ "${{ steps.meta.outputs.build_variant }}" = "release" ]; then
-            SRC_APK="android/app/build/outputs/apk/release/app-release.apk"
+            SRC_APK="android-app/app/build/outputs/apk/release/app-release.apk"
           else
-            SRC_APK="android/app/build/outputs/apk/debug/app-debug.apk"
+            SRC_APK="android-app/app/build/outputs/apk/debug/app-debug.apk"
           fi
           DEST_APK="release-assets/${{ steps.meta.outputs.apk_filename }}"
           cp "${SRC_APK}" "${DEST_APK}"
@@ -227,24 +185,25 @@ jobs:
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          name: Release ${{ steps.meta.outputs.tag }} (${{ steps.meta.outputs.build_variant }})
+          name: Zint ${{ steps.meta.outputs.tag }} (${{ steps.meta.outputs.build_variant }})
           draft: false
           prerelease: false
           make_latest: 'true'
           generate_release_notes: true
           body: |
-            ## Download Android APK
+            ## Download Zint Android APK
 
-            Download **`${{ steps.meta.outputs.apk_filename }}`** from the Assets list below to install directly on your Android device.
+            Download **`${{ steps.meta.outputs.apk_filename }}`** from the Assets list below to install directly on your Android phone (Android 8.0+).
 
+            - **Package:** `com.zint.reminder`
             - **Version:** `${{ steps.meta.outputs.version_name }}` (code `${{ steps.meta.outputs.version_code }}`)
             - **Variant:** `${{ steps.meta.outputs.build_variant }}`
             - **SHA-256:** `${{ steps.pkg.outputs.sha256 }}`
 
-            ### Installing on Android
-            1. Download the `.apk` file onto your phone.
-            2. Open the file and allow installation from your browser/file manager if prompted.
-            3. Tap **Install** and launch the app.
+            ### First-launch permissions on Android
+            1. Install the `.apk` and open **Zint**.
+            2. Open the **Settings** tab and grant **Notifications**, **Exact alarm timing**, and **Full-screen lock alert**.
+            3. Tap **Test full-screen alarm** on the **Alarms** tab to test sound, vibration, and full-screen wake.
           files: |
             release-assets/${{ steps.meta.outputs.apk_filename }}
             release-assets/${{ steps.meta.outputs.apk_filename }}.sha256

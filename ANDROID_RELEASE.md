@@ -1,33 +1,25 @@
-# Android APK Release Guide
+# Zint — Native Kotlin Android Release Guide
 
-This project is pre-configured with **Capacitor** and a **GitHub Actions** workflow (`.github/workflows/build-android-apk.yml`) that automatically builds an installable Android `.apk` and publishes it to **GitHub Releases** on every push to `main`, every `v*` tag push, and every manual workflow run.
+The real Android application lives in `android-app/` and is built with **Kotlin, XML, ViewBinding, Material 3, ConstraintLayout, Navigation Component, MVI, and Clean Architecture** — no Capacitor, no Node, and no TypeScript in the APK build.
 
-## One-Time Setup
+## Automatic GitHub Releases
 
-1. Push this repository to GitHub (`main` branch).
-2. Open your repository **Settings → Actions → General → Workflow permissions**.
-3. Select **Read and write permissions** and click **Save**.
+Every push to `main`, every `v*` tag push, and every manual workflow run executes `.github/workflows/build-android-apk.yml`:
 
-## Automatic Releases (Zero Extra Steps)
+1. Sets up Java 17 and Gradle 8.11.1.
+2. Uses the runner's pre-installed Android SDK (API 35) with pre-accepted licenses.
+3. Runs Kotlin unit tests (`gradle testDebugUnitTest`).
+4. Builds `zint-v1.0.<run>-debug.apk` (or signed `release` APK if signing secrets are configured).
+5. Publishes the `.apk` and `.sha256` directly to **GitHub Releases** as **Latest**.
 
-- **Push to `main`:** Automatically builds the APK and publishes **Release `v1.0.<run_number>`** under the **Releases** tab (marked as **Latest**), with both the `.apk` and `.apk.sha256` attached.
-- **Custom version tag:** Push a tag (e.g., `git tag v2.0.0 && git push origin v2.0.0`) to publish under that exact version tag.
-- **Manual run:** Open **Actions → Build Android APK & Release → Run workflow** to build on demand (leave `release_tag` blank for automatic numbering, or enter a tag like `v1.2.0`).
+## One-Time GitHub Setup
 
-## Optional: Signed Release APKs
+1. Open repository **Settings → Actions → General → Workflow permissions**.
+2. Select **Read and write permissions** and click **Save**.
+3. Push this repository to `main`.
 
-By default (with no secrets configured), the workflow produces a ready-to-install `debug` APK. To publish signed `release` APKs, generate a keystore and add four repository secrets under **Settings → Secrets and variables → Actions**:
+## First Launch on Android (8.0+)
 
-```bash
-keytool -genkey -v -keystore release.keystore -alias appkey -keyalg RSA -keysize 2048 -validity 10000
-base64 -w 0 release.keystore > release.keystore.base64.txt
-```
-
-| Secret Name | Value |
-| :--- | :--- |
-| `ANDROID_KEYSTORE_BASE64` | Single-line base64 string of `release.keystore` |
-| `ANDROID_KEYSTORE_PASSWORD` | Keystore password |
-| `ANDROID_KEY_ALIAS` | Alias used with `-alias` (e.g. `appkey`) |
-| `ANDROID_KEY_PASSWORD` | Private key password |
-
-Once those four secrets are set, tag pushes (`v*`) and manual runs set to `release` automatically compile and attach a signed `release` APK to GitHub Releases.
+1. Download **`zint-v1.0.<run>-debug.apk`** from the **Releases** tab on your phone and install it.
+2. Open **Zint → Settings** and allow **Notifications**, **Exact alarm timing**, and **Full-screen lock alert**.
+3. Return to **Alarms** and tap **Test full-screen alarm** to verify sound, vibration, and the lock-screen alarm overlay.
