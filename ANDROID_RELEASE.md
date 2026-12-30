@@ -1,22 +1,18 @@
 # Android APK Release Guide
 
-This project is pre-configured with **Capacitor** and a **GitHub Actions** workflow (`.github/workflows/build-android-apk.yml`) that builds an installable Android `.apk` and attaches it directly to a GitHub Release.
+This project is pre-configured with **Capacitor** and a **GitHub Actions** workflow (`.github/workflows/build-android-apk.yml`) that automatically builds an installable Android `.apk` and publishes it to **GitHub Releases** on every push to `main`, every `v*` tag push, and every manual workflow run.
 
-## Quick Start (Zero Secrets Required)
+## One-Time Setup
 
-1. Push this repository to GitHub.
-2. In your GitHub repository, open **Settings → Actions → General → Workflow permissions** and select **Read and write permissions**.
-3. Create and push a version tag to trigger your first downloadable APK release:
+1. Push this repository to GitHub (`main` branch).
+2. Open your repository **Settings → Actions → General → Workflow permissions**.
+3. Select **Read and write permissions** and click **Save**.
 
-```bash
-git tag v1.0.0
-git push origin v1.0.0
-```
+## Automatic Releases (Zero Extra Steps)
 
-4. Wait for the **Build Android APK & Release** action to finish under the **Actions** tab.
-5. Open the **Releases** tab and download the `.apk` file directly to your Android device.
-
-You can also trigger a build manually anytime via **Actions → Build Android APK & Release → Run workflow**.
+- **Push to `main`:** Automatically builds the APK and publishes **Release `v1.0.<run_number>`** under the **Releases** tab (marked as **Latest**), with both the `.apk` and `.apk.sha256` attached.
+- **Custom version tag:** Push a tag (e.g., `git tag v2.0.0 && git push origin v2.0.0`) to publish under that exact version tag.
+- **Manual run:** Open **Actions → Build Android APK & Release → Run workflow** to build on demand (leave `release_tag` blank for automatic numbering, or enter a tag like `v1.2.0`).
 
 ## Optional: Signed Release APKs
 
@@ -34,12 +30,4 @@ base64 -w 0 release.keystore > release.keystore.base64.txt
 | `ANDROID_KEY_ALIAS` | Alias used with `-alias` (e.g. `appkey`) |
 | `ANDROID_KEY_PASSWORD` | Private key password |
 
-Once those four secrets are set, tag pushes (`v*`) automatically compile and attach a signed `release` APK to GitHub Releases.
-
-## Local Development
-
-```bash
-npm run build
-npx cap add android   # first time only
-npx cap sync android
-```
+Once those four secrets are set, tag pushes (`v*`) and manual runs set to `release` automatically compile and attach a signed `release` APK to GitHub Releases.

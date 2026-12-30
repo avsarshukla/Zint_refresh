@@ -288,10 +288,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               Triggering a release
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-slate-600">
-              Every push to <code className="font-mono text-xs text-slate-900">{config.releaseBranch}</code> uploads
-              an APK build artifact under the Actions tab. To publish a public download page under
-              Releases, push a tag matching <code className="font-mono text-xs text-slate-900">v*</code> or click{' '}
-              <span className="font-medium text-slate-900">Run workflow</span> in GitHub Actions.
+              Every push to <code className="font-mono text-xs text-slate-900">{config.releaseBranch}</code>{' '}
+              automatically builds the APK and publishes it under{' '}
+              <span className="font-medium text-slate-900">Releases</span> as{' '}
+              <code className="font-mono text-xs text-slate-900">v1.0.&lt;run&gt;</code>. You can also
+              push a custom <code className="font-mono text-xs text-slate-900">v*</code> tag or click{' '}
+              <span className="font-medium text-slate-900">Run workflow</span> anytime.
             </p>
             <button
               type="button"

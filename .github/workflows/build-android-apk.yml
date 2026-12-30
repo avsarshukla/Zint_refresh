@@ -106,12 +106,12 @@ jobs:
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             TAG="${GITHUB_REF_NAME}"
             SHOULD_RELEASE="true"
-          elif [ -n "${INPUT_TAG}" ]; then
-            TAG="${INPUT_TAG}"
-            SHOULD_RELEASE="${{ inputs.create_release || 'false' }}"
+          elif [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            TAG="${INPUT_TAG:-v1.0.${GITHUB_RUN_NUMBER}}"
+            SHOULD_RELEASE="${{ inputs.create_release && 'true' || 'false' }}"
           else
-            TAG="v0.0.${GITHUB_RUN_NUMBER}"
-            SHOULD_RELEASE="false"
+            TAG="v1.0.${GITHUB_RUN_NUMBER}"
+            SHOULD_RELEASE="true"
           fi
 
           VERSION_NAME="${TAG#v}"
@@ -226,9 +226,11 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           name: Release ${{ steps.meta.outputs.tag }} (${{ steps.meta.outputs.build_variant }})
           draft: false
           prerelease: false
+          make_latest: 'true'
           generate_release_notes: true
           body: |
             ## Download Android APK
