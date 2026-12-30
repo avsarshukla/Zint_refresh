@@ -1,0 +1,6 @@
+{
+  "name": "APKForge",
+  "description": "Configure Capacitor Android builds and GitHub Actions workflows to automatically compile and publish downloadable APKs to GitHub Releases.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
